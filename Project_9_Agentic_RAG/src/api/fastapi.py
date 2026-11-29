@@ -161,7 +161,7 @@ async def query_documents(request : QueryRequest):
         
         if not os.getenv("GROQ_API_KEY"):
             raise HTTPException(status_code = 503, detail = "LLM provider is not configured on the server")
-
+        
         rewriter = QueryRewriter(request.user_controls)
         enhanced_query = rewriter.rewrite(question)
 
