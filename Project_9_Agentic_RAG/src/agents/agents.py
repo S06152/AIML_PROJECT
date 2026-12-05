@@ -201,7 +201,7 @@ class Agent:
             messages = state.get("messages", [])
 
             if not messages:
-                messages = [HumanMessage(content = state["question"])]
+                messages = [HumanMessage(content = state["rewritten_queries"])]
 
             if self._retriever is not None:
                 system_prompt = SYSTEM_PROMPT + DOCUMENT_CONTEXT_AVAILABLE

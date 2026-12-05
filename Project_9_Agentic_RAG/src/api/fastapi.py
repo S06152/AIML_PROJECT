@@ -13,13 +13,13 @@ from src.embedding.embedding import EmbeddingManager
 from src.graph.workflow_graph import GraphBuilder
 from src.ingestion.pdf_loader import PDFLoader
 from src.tools.retriever_tool import RetrieverTool
-from src.vectorstore.query_rewriter import QueryRewriter
 from src.utils.logger import logging
 from src.vectorstore.chroma_store import ChromaVectorStore
 from src.vectorstore.sparse_store import SparseVectorStore
 from langchain_classic.retrievers import EnsembleRetriever
 from src.vectorstore.reranker import DocumentReranker
 from src.vectorstore.reranking_retriever import RerankingRetriever
+from src.models.state import State
 load_dotenv()
 
 class QueryRequest(BaseModel):
@@ -161,9 +161,6 @@ async def query_documents(request : QueryRequest):
         
         if not os.getenv("GROQ_API_KEY"):
             raise HTTPException(status_code = 503, detail = "LLM provider is not configured on the server")
-        
-        rewriter = QueryRewriter(request.user_controls)
-        enhanced_query = rewriter.rewrite(question)
 
         retriever = services.get_retriever(request.workspace_id)
 
@@ -171,14 +168,14 @@ async def query_documents(request : QueryRequest):
         graph = graph_builder.build_graph()
         answer, tool_name = graph_builder.execute(
             graph = graph,
-            query = enhanced_query,
+            query = question,
             user_controls = request.user_controls
         )
 
         return QueryResponse(
             answer = answer or "No response generated.",
             tool_used = tool_name or None,
-            rewritten_queries = [enhanced_query]
+            rewritten_queries = State["rewritten_queries"]
         )
     
     except HTTPException:

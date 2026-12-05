@@ -1,4 +1,4 @@
-from typing import Annotated, List
+from typing import Annotated, List, Optional
 from typing_extensions import TypedDict
 from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
@@ -17,5 +17,8 @@ class State(TypedDict):
 
     messages: Annotated[List[AnyMessage], add_messages]
     question: str
+    guardrail_blocked: bool
+    guardrail_reason: Optional[str]
     rewritten_queries: List[str]
     user_controls: dict
+    

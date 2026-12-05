@@ -3,65 +3,139 @@ from src.agents.agents import Agent
 from src.guardrails.input_guardrail import PromptInjectionMiddleware, ContentModerationMiddleware
 from src.guardrails.output_guardrail import ContentModerationOutputMiddleware, GroundingOutputMiddleware
 from src.guardrails.pii import build_pii_middleware
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage
+from src.models.state import State
 
 class GuardedAgent:
 
-    def __init__(self, tools = None, model_name = None):
-
-        self.tools = tools or []
-        self.model_name = model_name
-
+    def __init__(self, tools = None):
+        
         # Initialize base agent and LLM
         self.base_agent = Agent()
-
-        # Get the LLM instance
+        
+        # Get the LLM instance and tools
         self.llm = self.base_agent._get_base_llm()
+        self.tools = self.base_agent._tools
 
-        # Register all guardrails
-        self.middleware = self._register_middleware()
-
-        # Create guarded LangChain agent
-        self.agent = create_agent(
+        # Input guardrail agent
+        self.input_agent = create_agent(
             model = self.llm,
-            tools = self.tools,
-            middleware = self.middleware,
+            tools = [],
+            middleware = [
+                PromptInjectionMiddleware(),
+                ContentModerationMiddleware(),
+                build_pii_middleware(apply_to_input = True, apply_to_output = False)
+            ]
         )
 
-    def _register_middleware(self):
+        # Input guardrail agent
+        self.output_agent = create_agent(
+            model = self.llm,
+            tools = [],
+            middleware = [
+                ContentModerationOutputMiddleware(),
+                GroundingOutputMiddleware(),
+                build_pii_middleware(apply_to_input = False, apply_to_output = True)
+            ]
+        )
 
-        middleware = [
+    def input_guardrail(self, state:State) -> dict:
+        """
+        Validate user input.
 
-            # INPUT GUARDRAIL 1: Prompt injection / jailbreak detection.
-            PromptInjectionMiddleware(),
+        Checks:
+            1. Prompt injection / jailbreak
+            2. Harmful content moderation
+            3. Built-in and custom PII / secret redaction
 
-            # INPUT GUARDRAIL 2:Harmful content moderation.
-            ContentModerationMiddleware(),
+        Returns:
+            guardrail_blocked
+            guardrail_reason
+            question (sanitized if applicable)
+            user_message
+        """
 
-            # INPUT + OUTPUT GUARDRAIL: Built-in and custom PII / secret redaction.
-            *build_pii_middleware(),
+        result = self.input_agent.invoke(
+            {
+                "messages": [{"role": "user","content": state["question"]}],
+                "guardrail_blocked": False,
+                "guardrail_reason": None
+            }
+        )
 
-            # OUTPUT GUARDRAIL 1:Content moderation.
-            ContentModerationOutputMiddleware(),
+        # Read status directly from middleware state
+        blocked = result["guardrail_blocked"]
+        reason = result["guardrail_reason"]
 
-            # OUTPUT GUARDRAIL 2: Grounding validation.
-            GroundingOutputMiddleware(),
-        ]
+        if blocked:
+            if reason == "prompt_injection":
+                message = (
+                    "Your request was blocked because it contains "
+                    "a potential prompt injection or jailbreak attempt."
+                )
+            else:
+                message = (
+                    "I can't assist with this request because it "
+                    "contains unsafe or harmful content."
+                )
 
-        return middleware
+            return {
+                "guardrail_blocked": True,
+                "messages": [AIMessage(content=message)]
+            }
 
-    def invoke(self, messages):
+        return {
+            "guardrail_blocked": False,
+            "question": state["question"]
+        }
 
-        response = self.agent.invoke({"messages": messages})
-        return response
+    def output_guardrail(self, state:State) -> dict:
+        """
+        Validate user input.
 
-    def run(self, query):
+        Checks:
+            1. Prompt injection / jailbreak
+            2. Harmful content moderation
+            3. Built-in and custom PII / secret redaction
 
-        result =  self.invoke([{"role": "user","content": query}])
+        Returns:
+            guardrail_blocked
+            guardrail_reason
+            question (sanitized if applicable)
+            user_message
+        """
 
-        if isinstance(result, AIMessage):
-                return result.content
-        
-        return "No response generated."
+        result = self.input_agent.invoke(
+            {
+                "messages": [{"role": "system","content": state["messages"]}],
+                "guardrail_blocked": False,
+                "guardrail_reason": None
+            }
+        )
 
+        # Read status directly from middleware state
+        blocked = result["guardrail_blocked"]
+        reason = result["guardrail_reason"]
+
+        if blocked:
+            if reason == "prompt_injection":
+                message = (
+                    "Your request was blocked because it contains "
+                    "a potential prompt injection or jailbreak attempt."
+                )
+            else:
+                message = (
+                    "I can't assist with this request because it "
+                    "contains unsafe or harmful content."
+                )
+
+            return {
+                "guardrail_blocked": True,
+                "messages": [AIMessage(content=message)]
+            }
+
+        return {
+            "guardrail_blocked": False,
+            "messages": state["question"]
+        }
 		

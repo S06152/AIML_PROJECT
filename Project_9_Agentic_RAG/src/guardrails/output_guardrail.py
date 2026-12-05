@@ -36,16 +36,9 @@ class ContentModerationOutputMiddleware(AgentMiddleware):
 
         if category:
             return {
-                "messages": [
-                    {
-                        "role": "assistant",
-                        "content": (
-                            "The generated response was blocked because "
-                            "it contains unsafe or harmful content."
-                        ),
-                    }
-                ],
-                "jump_to": "end",
+                "guardrail_blocked": True,
+                "guardrail_reason": category,
+                "jump_to": "end"
             }
 
         return None
@@ -136,16 +129,10 @@ class GroundingOutputMiddleware(AgentMiddleware):
 
         if not grounded:
             return {
-                "messages": [
-                    {
-                        "role": "assistant",
-                        "content": (
-                            "I could not verify this response using "
-                            "the available source information."
-                        ),
-                    }
-                ],
-                "jump_to": "end",
+                "guardrail_blocked": True,
+                "guardrail_reason": "grounding",
+                "jump_to": "end"
             }
+        
 
         return None
