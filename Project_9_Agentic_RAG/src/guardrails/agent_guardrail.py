@@ -32,7 +32,7 @@ class GuardedAgent:
             middleware = [
                 PromptInjectionMiddleware(),
                 ContentModerationMiddleware(),
-                build_pii_middleware(apply_to_input = True, apply_to_output = False)
+                *build_pii_middleware(apply_to_input = True, apply_to_output = False)
             ]
         )
 
@@ -44,7 +44,7 @@ class GuardedAgent:
             middleware = [
                 ContentModerationOutputMiddleware(),
                 GroundingOutputMiddleware(),
-                build_pii_middleware(apply_to_input = False, apply_to_output = True)
+                *build_pii_middleware(apply_to_input = False, apply_to_output = True)
             ]
         )
 
