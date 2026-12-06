@@ -29,7 +29,7 @@ class GraphBuilder:
 
             self._tool_call = Agent(retriever = retriever)
             self._compiled_graph: Optional[Any] = None
-            self._input_guardrail_node = GuardedAgent()
+            self._guarded_agent = GuardedAgent()
             self._input_guardrail_node = self._guarded_agent.input_guardrail
             self._output_guardrail_node = self._guarded_agent.output_guardrail
 

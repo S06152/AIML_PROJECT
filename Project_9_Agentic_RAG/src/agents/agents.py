@@ -129,7 +129,7 @@ class Agent:
             logging.info("Initializing Agent.")
 
             self._retriever = retriever
-            self._tools = ToolRegistry.get_tools(retriever)
+            self._tools = ToolRegistry.get_tools(self._retriever)
 
             logging.info("Agent initialized successfully.")
 
@@ -144,6 +144,7 @@ class Agent:
 
         try:
             user_controls = user_controls or {}
+            print("user_controls",user_controls["GROQ_API_KEY"])
             # Secrets are owned by the backend environment, never supplied by the UI.
             groq_api_key = os.getenv("GROQ_API_KEY")
             model_name = user_controls.get("LLM_MODEL")
