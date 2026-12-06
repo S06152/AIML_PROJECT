@@ -23,13 +23,13 @@ class GraphBuilder:
         - tavily_web_search
     """
 
-    def __init__(self, retriever=None) -> None:
+    def __init__(self, retriever=None, user_controls: dict = None) -> None:
         try:
             logging.info("Initializing GraphBuilder.")
 
             self._tool_call = Agent(retriever = retriever)
             self._compiled_graph: Optional[Any] = None
-            self._guarded_agent = GuardedAgent()
+            self._guarded_agent = GuardedAgent(user_controls = user_controls or {})
             self._input_guardrail_node = self._guarded_agent.input_guardrail
             self._output_guardrail_node = self._guarded_agent.output_guardrail
 

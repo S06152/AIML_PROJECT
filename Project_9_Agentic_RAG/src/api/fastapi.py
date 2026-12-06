@@ -164,7 +164,7 @@ async def query_documents(request : QueryRequest):
 
         retriever = services.get_retriever(request.workspace_id)
 
-        graph_builder = GraphBuilder(retriever = retriever)
+        graph_builder = GraphBuilder(retriever = retriever, user_controls = request.user_controls)
         graph = graph_builder.build_graph()
         answer, tool_name, rewritten_queries  = graph_builder.execute(
             graph = graph,
@@ -215,7 +215,7 @@ async def query_documents(request: QueryRequest):
 
         print("STEP 5: Retriever obtained", flush=True)
 
-        graph_builder = GraphBuilder(retriever=retriever)
+        graph_builder = GraphBuilder(retriever=retriever, user_controls=request.user_controls)
 
         print("STEP 6: GraphBuilder initialized", flush=True)
 

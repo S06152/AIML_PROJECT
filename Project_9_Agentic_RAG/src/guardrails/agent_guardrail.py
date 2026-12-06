@@ -15,13 +15,13 @@ class GuardrailAgentState(AgentState):
 
 class GuardedAgent:
 
-    def __init__(self, tools = None):
+    def __init__(self, tools = None, user_controls: dict = None):
         
         # Initialize base agent and LLM
         self.base_agent = Agent()
         
-        # Get the LLM instance and tools
-        self.llm = self.base_agent._get_base_llm()
+        # Get the LLM instance (configured from the request's user_controls) and tools
+        self.llm = self.base_agent._get_base_llm(user_controls or {})
         self.tools = self.base_agent._tools
 
         # Input guardrail agent

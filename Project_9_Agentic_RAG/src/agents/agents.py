@@ -144,7 +144,6 @@ class Agent:
 
         try:
             user_controls = user_controls or {}
-            print("user_controls",user_controls["GROQ_API_KEY"])
             # Secrets are owned by the backend environment, never supplied by the UI.
             groq_api_key = os.getenv("GROQ_API_KEY")
             model_name = user_controls.get("LLM_MODEL")
