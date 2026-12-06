@@ -265,7 +265,7 @@ class AGENTICRAG:
 
         response = None
         formatted_response = None
-
+        st.write("def _run_agent_workflow(self, user_query: str) -> None:")
         # Get Response from FastAPI Backend
         with st.chat_message("assistant"):
             with st.spinner("🔍 Searching & generating answer..."):
