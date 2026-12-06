@@ -156,7 +156,7 @@ async def upload_documents(
 async def query_documents(request : QueryRequest):
     try:
         question = request.question.strip()
-        st.write("question = ", question)
+        print("question:", question)
         if not question:
             raise HTTPException(status_code = 400, detail = "Question cannot be empty")
         
@@ -165,7 +165,6 @@ async def query_documents(request : QueryRequest):
 
         retriever = services.get_retriever(request.workspace_id)
 
-        print("inside async def query_documents(request : QueryRequest):")
         graph_builder = GraphBuilder(retriever = retriever)
         graph = graph_builder.build_graph()
         answer, tool_name, rewritten_queries  = graph_builder.execute(
