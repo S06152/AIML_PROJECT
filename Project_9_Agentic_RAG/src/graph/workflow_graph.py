@@ -106,7 +106,7 @@ class GraphBuilder:
                 "final_answer": ""
             }
 
-            final_state = graph.invoke(initial_state)
+            final_state = graph.invoke(initial_state, config = {"recursion_limit": 10})
             response = final_state.get("final_answer", "")
             messages = final_state.get("messages", [])
             rewritten_queries = final_state.get("rewritten_queries", [])

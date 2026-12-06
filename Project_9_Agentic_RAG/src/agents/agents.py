@@ -161,6 +161,8 @@ class Agent:
                 model_name = model_name,
                 temperature = temperature,
                 max_tokens = max_tokens,
+                timeout = 30,
+                max_retries = 1,
             )
 
         except Exception as e:

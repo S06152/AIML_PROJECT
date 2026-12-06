@@ -38,7 +38,7 @@ class TavilySearchTool:
             self._tavily_tool = TavilySearchResults(
                 tavily_api_key = tavily_api_key,
                 max_results = self.MAX_RESULTS,
-                search_depth = "advanced",
+                search_depth = "basic",
                 include_answer = False,
                 include_raw_content = False
             )
