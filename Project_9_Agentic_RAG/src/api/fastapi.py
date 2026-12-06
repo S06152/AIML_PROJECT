@@ -20,6 +20,7 @@ from langchain_classic.retrievers import EnsembleRetriever
 from src.vectorstore.reranker import DocumentReranker
 from src.vectorstore.reranking_retriever import RerankingRetriever
 from src.models.state import State
+import streamlit as st
 load_dotenv()
 
 class QueryRequest(BaseModel):
@@ -164,6 +165,7 @@ async def query_documents(request : QueryRequest):
 
         retriever = services.get_retriever(request.workspace_id)
 
+        st.write("inside async def query_documents(request : QueryRequest):")
         graph_builder = GraphBuilder(retriever = retriever)
         graph = graph_builder.build_graph()
         answer, tool_name, rewritten_queries  = graph_builder.execute(
