@@ -152,11 +152,10 @@ async def upload_documents(
         for upload in files:
             await upload.close()
 
-@app.post("/query", response_model = QueryResponse)
+@app.post("/querying", response_model = QueryResponse)
 async def query_documents(request : QueryRequest):
     try:
         question = request.question.strip()
-        print("question:", question)
         if not question:
             raise HTTPException(status_code = 400, detail = "Question cannot be empty")
         
@@ -185,3 +184,73 @@ async def query_documents(request : QueryRequest):
     except Exception as exc:
         logging.exception("Query endpoint failed")
         raise HTTPException(status_code = 500, detail = "Query processing failed")
+
+@app.post("/query", response_model=QueryResponse)
+async def query_documents(request: QueryRequest):
+
+    try:
+        print("STEP 1: Query endpoint started", flush=True)
+
+        question = request.question.strip()
+
+        print("STEP 2: Question:", question, flush=True)
+
+        if not question:
+            raise HTTPException(
+                status_code=400,
+                detail="Question cannot be empty"
+            )
+
+        print("STEP 3: Question validated", flush=True)
+
+        if not os.getenv("GROQ_API_KEY"):
+            raise HTTPException(
+                status_code=503,
+                detail="LLM provider is not configured on the server"
+            )
+
+        print("STEP 4: GROQ API key verified", flush=True)
+
+        retriever = services.get_retriever(request.workspace_id)
+
+        print("STEP 5: Retriever obtained", flush=True)
+
+        graph_builder = GraphBuilder(retriever=retriever)
+
+        print("STEP 6: GraphBuilder initialized", flush=True)
+
+        graph = graph_builder.build_graph()
+
+        print("STEP 7: Graph built successfully", flush=True)
+
+        answer, tool_name, rewritten_queries = graph_builder.execute(
+            graph=graph,
+            query=question,
+            user_controls=request.user_controls
+        )
+
+        print("STEP 8: Graph executed successfully", flush=True)
+
+        return QueryResponse(
+            answer=answer or "No response generated.",
+            tool_used=tool_name or None,
+            rewritten_queries=rewritten_queries or []
+        )
+
+    except HTTPException:
+        raise
+
+    except Exception as exc:
+
+        print(
+            "FASTAPI QUERY ERROR:",
+            repr(exc),
+            flush=True
+        )
+
+        logging.exception("Query endpoint failed")
+
+        raise HTTPException(
+            status_code=500,
+            detail="Query processing failed"
+        ) from exc
