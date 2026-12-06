@@ -43,7 +43,7 @@ class GuardedAgent:
             state_schema = GuardrailAgentState,
             middleware = [
                 ContentModerationOutputMiddleware(),
-                GroundingOutputMiddleware(),
+                GroundingOutputMiddleware(judge = self.llm),
                 *build_pii_middleware(apply_to_input = False, apply_to_output = True)
             ]
         )
