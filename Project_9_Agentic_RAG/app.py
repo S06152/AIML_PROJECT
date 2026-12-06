@@ -9,6 +9,7 @@ from src.main import AGENTICRAG
 from src.utils.exception import CustomException
 from src.utils.logger import logging
 warnings.filterwarnings("ignore")
+import streamlit as st
 
 # FastAPI Configuration
 FASTAPI_PORT = 8000
@@ -94,6 +95,7 @@ if __name__ == "__main__":
         logging.info("Launching Streamlit frontend")
 
         app = AGENTICRAG()
+        st.sidebar.write("if __name__ == __main__:")
         app.run()
 
         logging.info("Application completed successfully")
