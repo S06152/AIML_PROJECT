@@ -157,6 +157,7 @@ async def upload_documents(
 async def query_documents(request : QueryRequest):
     try:
         question = request.question.strip()
+        st.write("question = ", question)
         if not question:
             raise HTTPException(status_code = 400, detail = "Question cannot be empty")
         
