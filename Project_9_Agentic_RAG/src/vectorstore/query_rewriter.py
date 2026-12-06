@@ -102,7 +102,7 @@ class QueryRewriter:
 
             logging.info("Enhanced query: %s", enhanced_query)
 
-            return {"rewritten_queries" : enhanced_query}
+            return enhanced_query
 
         except Exception:
             logging.exception("Query rewriting failed. Using the original query.")

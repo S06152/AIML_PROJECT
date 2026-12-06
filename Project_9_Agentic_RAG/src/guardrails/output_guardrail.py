@@ -4,9 +4,9 @@ from langchain.agents.middleware import AgentMiddleware, AgentState, hook_config
 from langchain_core.language_models import BaseChatModel
 from langgraph.runtime import Runtime
 from src.guardrails.config import HARMFUL_PATTERNS
-from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import ToolMessage
-from langchain_core.messages import AIMessage
+#from langchain_core.language_models import BaseChatModel
+#from langchain_core.messages import ToolMessage
+#from langchain_core.messages import AIMessage
 
 def find_harmful_content(text: str) -> Optional[str]:
     """Check LLM output for harmful content."""
@@ -24,15 +24,9 @@ class ContentModerationOutputMiddleware(AgentMiddleware):
     def after_agent(self,state: AgentState,runtime: Runtime,) -> Optional[dict[str, Any]]:
 
         # Get the final AI response
-        if not state["messages"]:
-            return None
+        answer = state.get("answer_to_validate", "")
 
-        last_message = state["messages"][-1]
-
-        if not isinstance(last_message, AIMessage):
-            return None
-
-        category = find_harmful_content(last_message)
+        category = find_harmful_content(answer)
 
         if category:
             return {
@@ -42,23 +36,6 @@ class ContentModerationOutputMiddleware(AgentMiddleware):
             }
 
         return None
-
-def get_tool_evidence(state: AgentState) -> list[str]:
-    """Collect evidence returned by tools."""
-
-    evidence = []
-
-    for message in state.get("messages", []):
-
-        if isinstance(message, ToolMessage):
-
-            text = str(message.content).strip()
-
-            if text:
-                evidence.append(text)
-
-    return evidence
-
 
 def check_grounding(
     judge: BaseChatModel,
@@ -90,7 +67,7 @@ ANSWER:
 
     verdict = str(response.content).strip().upper()
 
-    return verdict.startswith("GROUNDED")
+    return verdict == "GROUNDED"
 
 
 class GroundingOutputMiddleware(AgentMiddleware):
@@ -107,14 +84,8 @@ class GroundingOutputMiddleware(AgentMiddleware):
         runtime: Runtime,
     ) -> Optional[dict[str, Any]]:
 
-        messages = state.get("messages", [])
-
-        if not messages:
-            return None
-
-        answer = str(messages[-1].content)
-
-        evidence = get_tool_evidence(state)
+        answer  = state.get("answer_to_validate", "")
+        evidence = state.get("tool_evidence", [])
 
         # No Retriever/Tavily/Wikipedia/arXiv evidence
         # means this is effectively an LLM-only answer.

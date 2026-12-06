@@ -166,7 +166,7 @@ async def query_documents(request : QueryRequest):
 
         graph_builder = GraphBuilder(retriever = retriever)
         graph = graph_builder.build_graph()
-        answer, tool_name = graph_builder.execute(
+        answer, tool_name, rewritten_queries  = graph_builder.execute(
             graph = graph,
             query = question,
             user_controls = request.user_controls
@@ -175,7 +175,7 @@ async def query_documents(request : QueryRequest):
         return QueryResponse(
             answer = answer or "No response generated.",
             tool_used = tool_name or None,
-            rewritten_queries = State["rewritten_queries"]
+            rewritten_queries = rewritten_queries
         )
     
     except HTTPException:

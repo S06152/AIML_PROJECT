@@ -1,10 +1,17 @@
-from langchain.agents import create_agent
+from typing import Optional, List
+from langchain.agents import create_agent, AgentState
 from src.agents.agents import Agent
 from src.guardrails.input_guardrail import PromptInjectionMiddleware, ContentModerationMiddleware
 from src.guardrails.output_guardrail import ContentModerationOutputMiddleware, GroundingOutputMiddleware
 from src.guardrails.pii import build_pii_middleware
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from src.models.state import State
+
+class GuardrailAgentState(AgentState):
+    guardrail_blocked: bool
+    guardrail_reason: Optional[str]
+    answer_to_validate: Optional[str]
+    tool_evidence: List[str]
 
 class GuardedAgent:
 
@@ -21,6 +28,7 @@ class GuardedAgent:
         self.input_agent = create_agent(
             model = self.llm,
             tools = [],
+            state_schema = GuardrailAgentState,
             middleware = [
                 PromptInjectionMiddleware(),
                 ContentModerationMiddleware(),
@@ -32,6 +40,7 @@ class GuardedAgent:
         self.output_agent = create_agent(
             model = self.llm,
             tools = [],
+            state_schema = GuardrailAgentState,
             middleware = [
                 ContentModerationOutputMiddleware(),
                 GroundingOutputMiddleware(),
@@ -57,15 +66,17 @@ class GuardedAgent:
 
         result = self.input_agent.invoke(
             {
-                "messages": [{"role": "user","content": state["question"]}],
+                "messages": [HumanMessage(content = state["question"])],
                 "guardrail_blocked": False,
-                "guardrail_reason": None
+                "guardrail_reason": None,
+                "answer_to_validate": None,
+                "tool_evidence": []
             }
         )
 
         # Read status directly from middleware state
-        blocked = result["guardrail_blocked"]
-        reason = result["guardrail_reason"]
+        blocked = result.get("guardrail_blocked", False)
+        reason = result.get("guardrail_reason")
 
         if blocked:
             if reason == "prompt_injection":
@@ -81,15 +92,16 @@ class GuardedAgent:
 
             return {
                 "guardrail_blocked": True,
-                "messages": [AIMessage(content=message)]
+                "guardrail_reason": reason,
+                "final_answer": message
             }
 
         return {
             "guardrail_blocked": False,
-            "question": state["question"]
+            "guardrail_reason": None
         }
 
-    def output_guardrail(self, state:State) -> dict:
+    def output_guardrail_not_used(self, state:State) -> dict:
         """
         Validate user input.
 
@@ -104,8 +116,10 @@ class GuardedAgent:
             question (sanitized if applicable)
             user_message
         """
+        # Find final AI response
+        final_message = None
 
-        result = self.input_agent.invoke(
+        result = self.output_agent.invoke(
             {
                 "messages": [{"role": "system","content": state["messages"]}],
                 "guardrail_blocked": False,
@@ -137,5 +151,65 @@ class GuardedAgent:
         return {
             "guardrail_blocked": False,
             "messages": state["question"]
+        }
+
+
+    def output_guardrail(self, state: State) -> dict:
+
+        # Get final LLM response
+        answer = next(
+            (
+                str(msg.content)
+                for msg in reversed(state["messages"])
+                if isinstance(msg, AIMessage) and not msg.tool_calls
+            ),
+            None
+        )
+
+        if not answer:
+            return {
+                "guardrail_blocked": True,
+                "guardrail_reason": "missing_response",
+                "final_answer": "No valid response was generated."
+            }
+
+        # Collect tool evidence for grounding validation
+        evidence = [
+            str(msg.content)
+            for msg in state["messages"]
+            if isinstance(msg, ToolMessage)
+        ]
+
+        # Validate LLM response
+        result = self.output_agent.invoke({
+            "messages": [HumanMessage(content=answer)],
+            "answer_to_validate": answer,
+            "tool_evidence": evidence,
+            "guardrail_blocked": False,
+            "guardrail_reason": None
+        })
+
+        # Check validation result
+        if result.get("guardrail_blocked", False):
+            return {
+                "guardrail_blocked": True,
+                "guardrail_reason": result.get("guardrail_reason"),
+                "final_answer": "The response was blocked by output guardrails."
+            }
+
+        # Get output after PII middleware processing
+        approved_answer = next(
+            (
+                str(msg.content)
+                for msg in reversed(result.get("messages", []))
+                if isinstance(msg, AIMessage) and not msg.tool_calls
+            ),
+            None
+        )
+
+        return {
+            "guardrail_blocked": not bool(approved_answer),
+            "guardrail_reason": None if approved_answer else "missing_response",
+            "final_answer": approved_answer or "No valid response was generated."
         }
 		

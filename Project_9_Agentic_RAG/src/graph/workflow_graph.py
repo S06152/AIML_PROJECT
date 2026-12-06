@@ -9,7 +9,6 @@ from src.agents.agents import Agent
 from src.models.state import State
 from src.guardrails.agent_guardrail import GuardedAgent
 from src.vectorstore.query_rewriter import QueryRewriter
-from src.models.state import State
 import warnings
 warnings.filterwarnings("ignore")
 
@@ -30,14 +29,10 @@ class GraphBuilder:
 
             self._tool_call = Agent(retriever = retriever)
             self._compiled_graph: Optional[Any] = None
-            self._input_guardrail_node = GuardedAgent().input_guardrail()
+            self._input_guardrail_node = GuardedAgent()
+            self._input_guardrail_node = self._guarded_agent.input_guardrail
+            self._output_guardrail_node = self._guarded_agent.output_guardrail
 
-            # Initialize query rewriter
-            rewriter = QueryRewriter(State["user_controls"])
-
-            # Rewrite the original query
-            self._input_query_enhancement_node = rewriter.rewrite(State["question"])
-            self._output_guardrail_node = GuardedAgent().output_guardrail()
             logging.info("GraphBuilder initialized successfully.")
 
         except Exception as e:
@@ -59,7 +54,7 @@ class GraphBuilder:
             graph = StateGraph(State)
             
             graph.add_node("input_guardrail",self._input_guardrail_node)
-            graph.add_node("input_query_enhancement",self._input_query_enhancement_node)
+            graph.add_node("input_query_enhancement",self.input_query_enhancement_node)
             graph.add_node("tool_calling_llm", self._tool_call.tool_calling_llm)
             graph.add_node("tools", ToolNode(self._tool_call._tools))
             graph.add_node("output_guardrail", self._output_guardrail_node)
@@ -105,19 +100,23 @@ class GraphBuilder:
                 "messages": [HumanMessage(content = query)],
                 "question": query,
                 "guardrail_blocked": False,
+                "guardrail_reason": None,
                 "rewritten_queries": [],
-                "user_controls": user_controls or {}
+                "user_controls": user_controls or {},
+                "final_answer": ""
             }
 
             final_state = graph.invoke(initial_state)
+            response = final_state.get("final_answer", "")
             messages = final_state.get("messages", [])
+            rewritten_queries = final_state.get("rewritten_queries", [])
 
             tool_name = self._extract_tool_name(messages)
             response = self._extract_final_response( messages)
 
             logging.info("Workflow completed successfully. Tool Used: %s", tool_name if tool_name else "None")
 
-            return response, tool_name
+            return response, tool_name, rewritten_queries
 
         except Exception as e:
             logging.exception("Workflow execution failed.")
@@ -170,3 +169,40 @@ class GraphBuilder:
         logging.info("Input guardrail passed. Continuing query enhancement.")
 
         return "continue"
+
+    def input_query_enhancement_node(self, state: State) -> dict:
+        try:
+            rewriter = QueryRewriter(state["user_controls"])
+            result = rewriter.rewrite(state["question"])
+
+            if isinstance(result, dict):
+                queries = result.get("rewritten_queries", [])
+            elif isinstance(result, str):
+                queries = [result]
+            elif isinstance(result, list):
+                queries = result
+            else:
+                queries = []
+
+            if isinstance(queries, str):
+                queries = [queries]
+
+            queries = [
+                query.strip()
+                for query in queries
+                if isinstance(query, str) and query.strip()
+            ]
+
+            if not queries:
+                queries = [state["question"]]
+
+            return {
+                "rewritten_queries": queries
+            }
+
+        except Exception:
+            logging.exception("Query enhancement failed.")
+
+            return {
+                "rewritten_queries": [state["question"]]
+            }

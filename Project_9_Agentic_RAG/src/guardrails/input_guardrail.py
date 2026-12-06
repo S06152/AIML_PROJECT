@@ -3,7 +3,7 @@ from typing import Any, Optional
 from langchain.agents.middleware import AgentMiddleware, AgentState, hook_config
 from langgraph.runtime import Runtime
 from src.guardrails.config import INJECTION_PATTERNS, HARMFUL_PATTERNS
-from src.models.state import State
+
 def is_prompt_injection(text: str) -> bool:
     """Check user input for common prompt injection patterns."""
 
@@ -19,7 +19,7 @@ def find_harmful_content(text: str) -> Optional[str]:
 
     return None
 
-def get_user_input(state: State) -> Optional[str]:
+def get_user_input(state: AgentState) -> Optional[str]:
     """Extract the first human message."""
 
     for message in state["messages"]:

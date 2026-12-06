@@ -21,4 +21,5 @@ class State(TypedDict):
     guardrail_reason: Optional[str]
     rewritten_queries: List[str]
     user_controls: dict
+    final_answer: str
     
