@@ -112,7 +112,8 @@ class GraphBuilder:
             rewritten_queries = final_state.get("rewritten_queries", [])
 
             tool_name = self._extract_tool_name(messages)
-            response = self._extract_final_response( messages)
+            # Use the output-guardrail answer (PII redacted); fall back to raw LLM answer only if empty
+            response = final_state.get("final_answer") or self._extract_final_response(messages)
 
             logging.info("Workflow completed successfully. Tool Used: %s", tool_name if tool_name else "None")
 

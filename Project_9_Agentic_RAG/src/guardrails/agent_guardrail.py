@@ -44,7 +44,9 @@ class GuardedAgent:
             middleware = [
                 ContentModerationOutputMiddleware(),
                 GroundingOutputMiddleware(judge = self.llm),
-                *build_pii_middleware(apply_to_input = False, apply_to_output = True)
+                # apply_to_input=True: the answer is passed in as a HumanMessage, so PIIMiddleware
+                # must run on the input to redact the original answer text.
+                *build_pii_middleware(apply_to_input = True, apply_to_output = True)
             ]
         )
 
@@ -197,12 +199,13 @@ class GuardedAgent:
                 "final_answer": "The response was blocked by output guardrails."
             }
 
-        # Get output after PII middleware processing
+        # Get the original answer after PII middleware processing
+        # (the redacted answer is the HumanMessage we passed in, not the guard LLM's reply)
         approved_answer = next(
             (
                 str(msg.content)
                 for msg in reversed(result.get("messages", []))
-                if isinstance(msg, AIMessage) and not msg.tool_calls
+                if isinstance(msg, HumanMessage)
             ),
             None
         )
