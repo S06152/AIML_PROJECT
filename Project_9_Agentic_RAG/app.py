@@ -95,7 +95,7 @@ if __name__ == "__main__":
         logging.info("Launching Streamlit frontend")
 
         app = AGENTICRAG()
-        st.sidebar.write("if __name__ == __main__:")
+        st.write("if __name__ == __main__:")
         app.run()
 
         logging.info("Application completed successfully")
