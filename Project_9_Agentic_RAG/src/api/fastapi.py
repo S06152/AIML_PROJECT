@@ -252,5 +252,5 @@ async def query_documents(request: QueryRequest):
 
         raise HTTPException(
             status_code=500,
-            detail="Query processing failed"
+            detail=f"Query processing failed: {type(exc).__name__}: {str(exc)[:500]}"
         ) from exc

@@ -273,7 +273,7 @@ class AGENTICRAG:
                     logging.info("Executing Agentic RAG workflow for query: '%s'", user_query)
                     
                     user_controls = st.session_state.get("user_controls", {})
-                    st.write("def _run_agent_workflow(self, user_query: str) -> None:")
+                    
                     response = requests.post(
                         f"{FASTAPI_BASE_URL}/query",
                         json = {
