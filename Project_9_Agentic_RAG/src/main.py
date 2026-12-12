@@ -208,7 +208,6 @@ class AGENTICRAG:
                         "workspace_id": st.session_state["workspace_id"],
                         "user_controls": json.dumps(user_controls)
                     },
-                    headers = {"Authorization": f"Bearer {st.session_state['access_token']}"},
                     timeout = 600
                 )
 
@@ -282,7 +281,6 @@ class AGENTICRAG:
                             "workspace_id": st.session_state["workspace_id"],
                             "user_controls": user_controls
                         },
-                        headers = {"Authorization": f"Bearer {st.session_state['access_token']}"},
                         timeout = 180
                     )
 
