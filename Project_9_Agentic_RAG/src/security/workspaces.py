@@ -3,7 +3,7 @@ import uuid
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from src.security.auth0 import CurrentUser
+from src.security.auth import CurrentUser
 from src.security.models import Workspace, WorkspaceMember
 
 

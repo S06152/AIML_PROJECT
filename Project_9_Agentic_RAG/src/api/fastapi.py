@@ -12,8 +12,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 from src.security.database import get_db
-from src.security.models import User, Role
-from src.security.auth0 import CurrentUser, get_current_user, require_permission, current_user_profile
+from src.security.models import User, Role, Workspace
+from src.security.auth import CurrentUser, get_current_user, require_permission, current_user_profile
 from src.security.rbac import initialize_database, assign_role
 from src.security.workspaces import ensure_workspace_for_upload, require_workspace_query_access
 from src.agents.agents import Agent
@@ -211,14 +211,17 @@ async def query_documents(
         question = request.question.strip()
         if not question:
             raise HTTPException(status_code=400, detail="Question cannot be empty")
-        require_workspace_query_access(db, request.workspace_id, current_user)
+
+        # A workspace exists only after the first upload. Without documents the agent can
+        # still answer with Wikipedia / arXiv / Tavily, so only check membership when the
+        # workspace exists (another user's workspace is still rejected with 403).
+        retriever = None
+        if db.get(Workspace, request.workspace_id) is not None:
+            require_workspace_query_access(db, request.workspace_id, current_user)
+            retriever = services.get_retriever(request.workspace_id)
 
         if not os.getenv("GROQ_API_KEY"):
             raise HTTPException(status_code=503, detail="LLM provider is not configured on the server")
-
-        retriever = services.get_retriever(request.workspace_id)
-        if retriever is None:
-            raise HTTPException(status_code=404, detail="No indexed documents found for this workspace")
 
         graph_builder = GraphBuilder(retriever=retriever, user_controls=request.user_controls)
         graph = graph_builder.build_graph()
