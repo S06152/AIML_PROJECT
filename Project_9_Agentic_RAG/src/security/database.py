@@ -4,6 +4,16 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 DATABASE_URL = os.getenv("DATABASE_URL", "")
+
+# On Streamlit Cloud there is no .env file; secrets live in st.secrets.
+# This module is imported before st.secrets is first read, so read it directly.
+if not DATABASE_URL:
+    try:
+        import streamlit as st
+        DATABASE_URL = st.secrets.get("DATABASE_URL", "")
+    except Exception:
+        DATABASE_URL = ""
+
 if not DATABASE_URL:
     raise RuntimeError("DATABASE_URL is required. Example: postgresql+psycopg://user:pass@localhost:5432/agentic_rag")
 
