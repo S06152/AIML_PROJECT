@@ -75,7 +75,13 @@ services = BackendServices()
 @app.on_event("startup")
 def startup_security_database():
     """Create initial security tables and seed least-privilege RBAC roles."""
-    initialize_database()
+    try:
+        initialize_database()
+        logging.info("Security database initialized successfully.")
+    except Exception:
+        # Do not crash the whole backend (uvicorn SystemExit(3)) if the DB is unreachable.
+        # The real error is written to the logs so DATABASE_URL can be fixed.
+        logging.exception("Security database initialization failed. Check DATABASE_URL in Streamlit secrets.")
 
 
 @app.get("/health", response_model=HealthResponse)
