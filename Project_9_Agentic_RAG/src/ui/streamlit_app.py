@@ -3,6 +3,7 @@ from src.utils.logger import logging
 from src.utils.exception import CustomException
 import streamlit as st
 from src.config.settings import Config
+from src.security.streamlit_auth import require_auth0_login, render_logout_control
 import warnings
 warnings.filterwarnings("ignore")
 
@@ -48,6 +49,7 @@ class StreamlitApp:
 
             page_title = "📚 " + self._config.get_page_title()
             st.set_page_config(page_title = page_title, layout = "wide")
+            require_auth0_login()
             st.header(page_title)
 
             # Load API keys from environment
@@ -58,6 +60,7 @@ class StreamlitApp:
 
             # Sidebar Configuration
             with st.sidebar:
+                render_logout_control()
                 st.subheader("⚙️ Configuration")
 
                 # Display masked status indicators (read-only)

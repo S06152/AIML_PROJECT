@@ -32,3 +32,8 @@ langsmith
 python-dotenv
 rank-bm25 
 langchain-classic
+
+# Authentication, authorization and PostgreSQL RBAC
+SQLAlchemy>=2.0.30,<3.0
+psycopg[binary]>=3.1.19
+PyJWT[crypto]>=2.8.0
