@@ -22,6 +22,8 @@ engine = create_engine(
     pool_pre_ping=True,
     pool_size=int(os.getenv("DB_POOL_SIZE", "5")),
     max_overflow=int(os.getenv("DB_MAX_OVERFLOW", "10")),
+    # Fail fast (instead of hanging) if the database host is unreachable
+    connect_args={"connect_timeout": 10} if DATABASE_URL.startswith("postgresql") else {},
 )
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 Base = declarative_base()
