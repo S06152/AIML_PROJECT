@@ -17,14 +17,42 @@ import streamlit as st
 
 
 def _setting(name: str) -> str:
-    value = st.secrets.get(name) if name in st.secrets else os.getenv(name)
+    try:
+        value = st.secrets.get(name) if name in st.secrets else os.getenv(name)
+    except Exception:
+        # No secrets.toml available; fall back to environment variables (.env)
+        value = os.getenv(name)
     if not value:
         raise RuntimeError(f"Missing Auth0 setting: {name}")
     return str(value).strip()
 
 
+REQUIRED_AUTH0_SETTINGS = ("AUTH0_DOMAIN", "AUTH0_CLIENT_ID", "AUTH0_CLIENT_SECRET", "AUTH0_AUDIENCE", "AUTH0_REDIRECT_URI")
+
+
+def _missing_settings() -> list:
+    missing = []
+    for name in REQUIRED_AUTH0_SETTINGS:
+        try:
+            value = st.secrets.get(name) if name in st.secrets else os.getenv(name)
+        except Exception:
+            # No secrets.toml at all (e.g. local run without .streamlit/secrets.toml)
+            value = os.getenv(name)
+        if not value:
+            missing.append(name)
+    return missing
+
+
 def require_auth0_login() -> str:
     """Ensure a user is logged in and return an Auth0 API access token."""
+    # Show a clear setup message instead of crashing when Auth0 is not configured.
+    missing = _missing_settings()
+    if missing:
+        st.error("🔒 Authentication is not configured. Missing setting(s): " + ", ".join(missing))
+        st.info("Add them in Streamlit Cloud → Manage app → Settings → Secrets "
+                "(or in your local .env / .streamlit/secrets.toml), then reload the app.")
+        st.stop()
+
     domain = _setting("AUTH0_DOMAIN").replace("https://", "").rstrip("/")
     client_id = _setting("AUTH0_CLIENT_ID")
     client_secret = _setting("AUTH0_CLIENT_SECRET")

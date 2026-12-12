@@ -17,14 +17,26 @@ from src.security.database import get_db
 from src.security.models import User, UserRole, Role
 from src.security.rbac import assign_role, get_user_permissions, get_user_roles, user_has_permission
 
-AUTH0_DOMAIN = os.getenv("AUTH0_DOMAIN", "").strip().replace("https://", "").rstrip("/")
-AUTH0_AUDIENCE = os.getenv("AUTH0_AUDIENCE", "").strip()
+def _config(name: str, default: str = "") -> str:
+    """Read a setting from environment variables, falling back to Streamlit secrets (Streamlit Cloud)."""
+    value = os.getenv(name, "")
+    if not value:
+        try:
+            import streamlit as st
+            value = st.secrets.get(name, "")
+        except Exception:
+            value = ""
+    return str(value or default).strip()
+
+
+AUTH0_DOMAIN = _config("AUTH0_DOMAIN").replace("https://", "").rstrip("/")
+AUTH0_AUDIENCE = _config("AUTH0_AUDIENCE")
 AUTH0_ISSUER = f"https://{AUTH0_DOMAIN}/" if AUTH0_DOMAIN else ""
 JWKS_URL = f"https://{AUTH0_DOMAIN}/.well-known/jwks.json" if AUTH0_DOMAIN else ""
 bearer_scheme = HTTPBearer(auto_error=False)
 
-EMAIL_CLAIM = os.getenv("AUTH0_EMAIL_CLAIM", "https://agentic-rag.example.com/email")
-NAME_CLAIM = os.getenv("AUTH0_NAME_CLAIM", "https://agentic-rag.example.com/name")
+EMAIL_CLAIM = _config("AUTH0_EMAIL_CLAIM", "https://agentic-rag.example.com/email")
+NAME_CLAIM = _config("AUTH0_NAME_CLAIM", "https://agentic-rag.example.com/name")
 
 
 @lru_cache(maxsize=1)
