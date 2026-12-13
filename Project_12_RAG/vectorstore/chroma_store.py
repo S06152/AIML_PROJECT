@@ -1,9 +1,8 @@
 
 from functools import lru_cache
-
-from langchain_chroma import Chroma
 from langchain_core.documents import Document
 from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_community.vectorstores import chroma
 
 from config.settings import load_config
 
@@ -26,7 +25,7 @@ class ChromaVectorStore:
     def __init__(self):
         config = load_config()
 
-        self.vector_store = Chroma(
+        self.vector_store = chroma(
             collection_name=config.chroma_collection_name,
             persist_directory=config.chroma_persist_directory,
             embedding_function=get_embedding_model(),
