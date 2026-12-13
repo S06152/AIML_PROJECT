@@ -1,10 +1,10 @@
 
 from dataclasses import dataclass
-from typing import Optional
 
 import httpx
 
 from rag_platform.config import AppConfig
+from rag_platform.vector_store import ChromaVectorStore
 
 
 @dataclass
@@ -15,137 +15,69 @@ class CheckResult:
 
 
 class CloudHealthChecker:
-    """Checks external cloud services over HTTPS."""
+    def __init__(self, config: AppConfig):
+        self.config = config
 
-    def __init__(self, timeout: float = 10.0):
-        self.timeout = timeout
-
-    def _request(
-        self,
-        service: str,
-        url: str,
-        headers: Optional[dict] = None,
-        auth: Optional[tuple] = None,
-    ) -> CheckResult:
-        if not url:
+    def check_groq(self) -> CheckResult:
+        if not self.config.groq_api_key:
             return CheckResult(
-                service, "NOT CONFIGURED",
-                "Service URL or credentials are missing."
+                "Groq",
+                "NOT_CONFIGURED",
+                "Groq API key is missing."
             )
 
         try:
             response = httpx.get(
-                url,
-                headers=headers,
-                auth=auth,
-                timeout=self.timeout,
-                follow_redirects=True,
+                "https://api.groq.com/openai/v1/models",
+                headers={
+                    "Authorization":
+                        f"Bearer {self.config.groq_api_key}"
+                },
+                timeout=15,
             )
-
-            if response.status_code in (200, 201):
-                return CheckResult(
-                    service, "CONNECTED",
-                    "Service responded successfully."
-                )
-
-            if response.status_code in (401, 403):
-                return CheckResult(
-                    service, "AUTHENTICATION FAILED",
-                    "The service rejected the credentials."
-                )
+            response.raise_for_status()
 
             return CheckResult(
-                service, "ERROR",
-                f"HTTP status: {response.status_code}"
+                "Groq",
+                "CONNECTED",
+                "Groq API is reachable."
             )
 
-        except httpx.TimeoutException:
+        except Exception as exc:
             return CheckResult(
-                service, "TIMEOUT",
-                "The service did not respond before timeout."
+                "Groq",
+                "ERROR",
+                str(exc)
             )
 
-        except httpx.RequestError:
+    def check_chroma(self) -> CheckResult:
+        try:
+            store = ChromaVectorStore(
+                persist_directory=(
+                    self.config.chroma_persist_directory
+                ),
+                collection_name=(
+                    self.config.chroma_collection_name
+                ),
+            )
+
+            count = store.count()
+
             return CheckResult(
-                service, "CONNECTION FAILED",
-                "Could not connect. Check the URL and network access."
+                "ChromaDB",
+                "CONNECTED",
+                f"Collection is accessible. Documents: {count}"
             )
 
-    def check_groq(self, config: AppConfig) -> CheckResult:
-        if not config.groq_api_key:
+        except Exception as exc:
             return CheckResult(
-                "Groq", "NOT CONFIGURED",
-                "Add the Groq API key in Streamlit Secrets."
+                "ChromaDB",
+                "ERROR",
+                str(exc)
             )
 
-        return self._request(
-            "Groq",
-            "https://api.groq.com/openai/v1/models",
-            headers={
-                "Authorization": f"Bearer {config.groq_api_key}"
-            },
-        )
-
-    def check_huggingface(
-        self, config: AppConfig
-    ) -> CheckResult:
-        if not config.huggingface_token:
-            return CheckResult(
-                "Hugging Face", "NOT CONFIGURED",
-                "Add the Hugging Face token in Streamlit Secrets."
-            )
-
-        return self._request(
-            "Hugging Face",
-            "https://huggingface.co/api/whoami-v2",
-            headers={
-                "Authorization": f"Bearer {config.huggingface_token}"
-            },
-        )
-
-    def check_qdrant(self, config: AppConfig) -> CheckResult:
-        if not config.qdrant_url:
-            return CheckResult(
-                "Qdrant", "NOT CONFIGURED",
-                "Add the Qdrant Cloud URL in Streamlit Secrets."
-            )
-
-        headers = {}
-        if config.qdrant_api_key:
-            headers["api-key"] = config.qdrant_api_key
-
-        return self._request(
-            "Qdrant",
-            f"{config.qdrant_url.rstrip('/')}/collections",
-            headers=headers,
-        )
-
-    def check_opensearch(
-        self, config: AppConfig
-    ) -> CheckResult:
-        if not config.opensearch_url:
-            return CheckResult(
-                "OpenSearch", "NOT CONFIGURED",
-                "Add the OpenSearch endpoint in Streamlit Secrets."
-            )
-
-        auth = None
-        if config.opensearch_username:
-            auth = (
-                config.opensearch_username,
-                config.opensearch_password,
-            )
-
-        return self._request(
-            "OpenSearch",
-            config.opensearch_url.rstrip("/") + "/",
-            auth=auth,
-        )
-
-    def run_all(self, config: AppConfig) -> list[CheckResult]:
+    def run_all(self) -> list[CheckResult]:
         return [
-            self.check_groq(config),
-            self.check_huggingface(config),
-            self.check_qdrant(config),
-            self.check_opensearch(config),
+            self.check_groq(),
+            self.check_chroma(),
         ]

@@ -1,75 +1,82 @@
 
-def run_self_tests() -> list[dict]:
-    """Run lightweight tests inside the Streamlit Cloud app."""
+import chromadb
 
+
+def run_self_tests() -> list[dict[str, str]]:
     results = []
 
-    def record(name, passed, detail):
+    # Test 1: Chroma client initialization
+    try:
+        client = chromadb.EphemeralClient()
+
+        collection = client.create_collection(
+            name="self_test_collection",
+            metadata={"hnsw:space": "cosine"},
+        )
+
         results.append({
-            "test": name,
-            "result": "PASS" if passed else "FAIL",
-            "detail": detail,
+            "test": "Chroma initialization",
+            "status": "PASSED",
+            "message": "Chroma client and collection created.",
         })
 
-    try:
-        from rag_platform.config import load_config
-
-        config = load_config()
-        record(
-            "Configuration loading",
-            config.app_name != "",
-            "Application configuration can be loaded."
-        )
     except Exception as exc:
-        record(
-            "Configuration loading",
-            False,
-            str(exc)
-        )
+        results.append({
+            "test": "Chroma initialization",
+            "status": "FAILED",
+            "message": str(exc),
+        })
+        return results
 
+    # Test 2: Insert and retrieve a document
     try:
-        from rag_platform.health_checks import CloudHealthChecker
-
-        checker = CloudHealthChecker()
-        record(
-            "Health checker initialization",
-            checker is not None,
-            "Health checker initialized successfully."
+        collection.add(
+            ids=["test-document-1"],
+            documents=[
+                "Enterprise RAG uses retrieval and generation."
+            ],
+            metadatas=[{"source": "self-test"}],
         )
+
+        result = collection.query(
+            query_texts=["What is retrieval augmented generation?"],
+            n_results=1,
+        )
+
+        if not result["ids"][0]:
+            raise RuntimeError("No matching document returned.")
+
+        results.append({
+            "test": "Chroma insert and search",
+            "status": "PASSED",
+            "message": "Document inserted and retrieved.",
+        })
+
     except Exception as exc:
-        record(
-            "Health checker initialization",
-            False,
-            str(exc)
-        )
+        results.append({
+            "test": "Chroma insert and search",
+            "status": "FAILED",
+            "message": str(exc),
+        })
 
+    # Test 3: Delete
     try:
-        from rag_platform.config import AppConfig
+        collection.delete(ids=["test-document-1"])
 
-        sample = AppConfig(
-            app_name="Test",
-            environment="test",
-            groq_api_key="",
-            groq_model="openai/gpt-oss-20b",
-            huggingface_token="",
-            embedding_model="sentence-transformers/all-MiniLM-L6-v2",
-            qdrant_url="",
-            qdrant_api_key="",
-            opensearch_url="",
-            opensearch_username="",
-            opensearch_password="",
-        )
+        if collection.count() != 0:
+            raise RuntimeError("Document was not deleted.")
 
-        record(
-            "Configuration model",
-            sample.groq_model == "openai/gpt-oss-20b",
-            "Configuration model validation succeeded."
-        )
+        results.append({
+            "test": "Chroma deletion",
+            "status": "PASSED",
+            "message": "Test document deleted.",
+        })
+
     except Exception as exc:
-        record(
-            "Configuration model",
-            False,
-            str(exc)
-        )
+        results.append({
+            "test": "Chroma deletion",
+            "status": "FAILED",
+            "message": str(exc),
+        })
 
     return results
